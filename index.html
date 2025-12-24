@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Catch Tajwid Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/animate.css/4.1.1/animate.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fredoka:wght@400;700&display=swap');
+        body { 
+            background: linear-gradient(-45deg, #ee7752, #e73c7e, #23a6d5, #23d5ab);
+            background-size: 400% 400%;
+            animation: gradientBG 15s ease infinite;
+            min-height: 100vh;
+            display: flex; align-items: center; justify-content: center;
+            font-family: 'Fredoka', sans-serif;
+            padding: 10px;
+            overflow-x: hidden;
+        }
+        @keyframes gradientBG {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+        #arena {
+            position: relative; width: 100%; height: 200px;
+            background: rgba(255, 255, 255, 0.3); backdrop-filter: blur(5px);
+            border-radius: 12px; border: 3px dashed rgba(255,255,255,0.8);
+            margin-bottom: 15px; overflow: hidden;
+        }
+        .floating-card {
+            position: absolute; width: 100px; height: 70px;
+            cursor: pointer; display: flex; align-items: center; justify-content: center;
+            border-radius: 10px; border: 4px solid white;
+            box-shadow: 0 8px 15px rgba(0,0,0,0.2); z-index: 20;
+        }
+        .floating-card img { width: 85%; height: 85%; object-fit: contain; pointer-events: none; }
+        .floating-card.selected { border-color: #facc15; box-shadow: 0 0 25px #facc15; transform: scale(1.1) !important; z-index: 100; }
+        .main-container { width: 100%; max-width: 850px; z-index: 10; display: flex; flex-direction: column; }
+        .quiz-card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 15px; border: 5px solid white;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.2);
+            padding: 20px;
+            display: flex; flex-direction: column;
+            max-height: 90vh; overflow-y: auto;
+        }
+        .drop-zone {
+            height: 80px; border-radius: 12px; transition: 0.3s;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            font-weight: 800; cursor: pointer; text-align: center; padding: 5px;
+        }
+        .dz-1 { border: 3px solid #f472b6; background: #fdf2f8; color: #db2777; }
+        .dz-2 { border: 3px solid #60a5fa; background: #eff6ff; color: #2563eb; }
+        .dz-3 { border: 3px solid #4ade80; background: #f0fdf4; color: #16a34a; }
+        .btn-gass {
+            background: #facc15; color: #854d0e; border-radius: 10px;
+            box-shadow: 0 6px 0 #ca8a04; transition: 0.1s; font-weight: 900;
+        }
+        .btn-gass:active { transform: translateY(4px); box-shadow: 0 2px 0 #ca8a04; }
+
+        #overlayStart {
+            position: fixed; inset: 0; 
+            background: rgba(255, 255, 255, 0.05); 
+            backdrop-filter: blur(2px);
+            -webkit-backdrop-filter: blur(2px);
+            z-index: 999; 
+            display: flex; align-items: center; justify-content: center; 
+        }
+
+        /* Class khusus untuk menyembunyikan elemen saat cetak PDF */
+        .no-pdf { display: none !important; }
+    </style>
+</head>
+
+<body>
+
+<div id="overlayStart">
+    <button id="btnStartGame" onclick="mulaiGame()" class="hidden btn-gass px-14 py-7 text-3xl uppercase italic shadow-2xl animate__animated animate__zoomIn">
+        MULAI GAME 🎮
+    </button>
+</div>
+
+<div class="main-container">
+    <div id="gameHeader" class="flex justify-between items-end mb-2 px-2">
+        <div>
+            <h1 class="text-3xl font-black text-white italic drop-shadow-lg leading-none">Catch Tajwid</h1>
+            <p class="text-[10px] font-bold text-yellow-300 tracking-widest uppercase">Versi Pro Oleh GPAI KOM 2</p>
+        </div>
+        <div id="soalCounter" class="bg-white/20 px-4 py-2 rounded-full text-xs font-black text-white border border-white/30 uppercase">Level 1</div>
+    </div>
+
+    <div id="inputArea" class="grid grid-cols-2 gap-3 mb-2 px-2">
+        <input id="namaSiswa" type="text" placeholder="NAMA SISWA" class="p-3 rounded-xl shadow-lg text-sm font-black text-center outline-none border-2 border-white/50 bg-white/80">
+        <input id="kelasSiswa" type="text" placeholder="KELAS" class="p-3 rounded-xl shadow-lg text-sm font-black text-center outline-none border-2 border-white/50 bg-white/80">
+    </div>
+
+    <div class="quiz-card" id="mainCard">
+        <div id="hasil" class="hidden"></div>
+        <div id="quizContent">
+            <div id="arena"></div>
+            <div class="flex items-center gap-2 mb-2">
+                <span class="bg-indigo-400 text-white text-[10px] font-black px-2 py-0.5 rounded italic leading-none uppercase">Drop Box</span>
+                <p class="text-[10px] font-black text-slate-500 italic uppercase">Tangkap Gambar & Masukkan Ke Kotak! 👇</p>
+            </div>
+            <div id="areaDrop" class="grid grid-cols-3 gap-3 mb-6"></div>
+            <div class="flex justify-between items-center pt-4 border-t">
+                <button onclick="prevSoal()" class="text-xs font-black text-slate-400 hover:text-slate-600">KEMBALI</button>
+                <button onclick="nextSoal()" class="btn-gass px-10 py-4 text-sm uppercase italic">Lanjut Level →</button>
+            </div> 
+        </div>
+    </div>
+
+    <div id="footerText" class="text-center text-[11px] font-bold text-white mt-4 opacity-80">
+        ©2026 | TEGUH LESTARIYATNO – SMPN 3 PANUMBANGAN
+    </div>
+</div>
+
+<audio id="bgm" src="backsound.mp3" loop preload="auto"></audio>
+
+<script>
+const bgm = document.getElementById("bgm");
+let isAudioUnlocked = false;
+
+window.onload = () => {
+    document.getElementById('btnStartGame').classList.remove('hidden');
+};
+
+function mulaiGame() {
+    document.getElementById('overlayStart').style.display = 'none';
+    
+    // Pre-warm Audio untuk Chrome HP
+    const s1 = new Audio("tap-soal.mp3");
+    const s2 = new Audio("tap-jawab.mp3");
+    s1.volume = 0; s2.volume = 0;
+    s1.play().then(()=>s1.pause());
+    s2.play().then(()=>s2.pause());
+
+    bgm.volume = 0.2;
+    bgm.play().then(() => { isAudioUnlocked = true; }).catch(() => {
+        document.addEventListener('click', () => { bgm.play(); isAudioUnlocked = true; }, { once: true });
+    });
+    render();
+}
+
+function playAudio(type) {
+    try {
+        let sfx = new Audio(type === 'soal' ? "tap-soal.mp3" : "tap-jawab.mp3");
+        sfx.volume = 1.0;
+        sfx.play().catch(e => {});
+        if (bgm.paused && isAudioUnlocked) bgm.play().catch(e => {});
+    } catch (err) {}
+}
+
+// --- LOGIC GAME ---
+const bankSoal=[
+    {gambar:['Izhar_Halqi','Ikhfa_Haqiqi','Idgham_Mimi'], kunci:{Izhar_Halqi:'Izhar_Halqi',Ikhfa_Haqiqi:'Ikhfa_Haqiqi',Idgham_Mimi:'Idgham_Mimi'}},
+    {gambar:['Idgham_Bighunnah','Tafkhim','Mad_Lazim'], kunci:{Idgham_Bighunnah:'Idgham_Bighunnah',Tafkhim:'Tafkhim',Mad_Lazim:'Mad_Lazim'}},
+    {gambar:['Mad_Fari','Qalqalah_Sughra','Tarqiq'], kunci:{Mad_Fari:'Mad_Fari',Qalqalah_Sughra:'Qalqalah_Sughra',Tarqiq:'Tarqiq'}},
+    {gambar:['Ikhfa_Syafawi','Iqlab','Qalqalah_Kubra'], kunci:{Ikhfa_Syafawi:'Ikhfa_Syafawi',Iqlab:'Iqlab',Qalqalah_Kubra:'Qalqalah_Kubra'}},
+    {gambar:['Idgham_Bilaghunnah','Izhar_Syafawi','Mad_Thabii'], kunci:{Idgham_Bilaghunnah:'Idgham_Bilaghunnah',Izhar_Syafawi:'Izhar_Syafawi',Mad_Thabii:'Mad_Thabii'}}
+];
+
+let listSoal = [...bankSoal].sort(() => Math.random() - 0.5);
+let index=0, jawaban={}, particles=[], animationId;
+
+function render(){
+    let pilih=null; if(animationId) cancelAnimationFrame(animationId);
+    const s=listSoal[index]; document.getElementById("soalCounter").innerText = `LEVEL ${index+1}`;
+    const arena = document.getElementById("arena"); arena.innerHTML = '';
+    
+    s.gambar.forEach((g, i) => {
+        const div = document.createElement('div');
+        div.className = 'floating-card';
+        div.style.backgroundColor = ['#f472b6', '#60a5fa', '#4ade80'][i%3];
+        div.innerHTML = `<img src="${g}.png" onerror="this.src='https://via.placeholder.com/100?text=IMG'">`;
+        div.dataset.g = g;
+        const p = { el: div, x: Math.random()*200, y: Math.random()*100, dx: (Math.random()-0.5)*2.5, dy: (Math.random()-0.5)*2.5 };
+        div.onclick = () => { 
+            playAudio('soal'); 
+            document.querySelectorAll('.floating-card').forEach(c=>c.classList.remove('selected')); 
+            div.classList.add('selected'); 
+            window.pilihGlobal = g; 
+        };
+        arena.appendChild(div); particles.push(p);
+    });
+
+    let hDrop = '';
+    Object.keys(s.kunci).sort(()=>Math.random()-0.5).forEach((k, idx) => {
+        hDrop += `<div class="drop-zone dz-${(idx%3)+1}" data-k="${k}" onclick="tapJawaban('${k}', this)">
+            <span class="text-[10px] uppercase font-black mb-1">${k.replace(/_/g,' ')}</span>
+            <div class="dz-content w-full h-10 flex items-center justify-center"></div>
+        </div>`;
+    });
+    document.getElementById("areaDrop").innerHTML = hDrop;
+    restore(); animate();
+}
+
+function animate() {
+    const arena = document.getElementById("arena");
+    particles.forEach(p => {
+        p.x += p.dx; p.y += p.dy;
+        if(p.x <= 0 || p.x >= arena.clientWidth - 100) p.dx *= -1;
+        if(p.y <= 0 || p.y >= arena.clientHeight - 70) p.dy *= -1;
+        p.el.style.left = p.x + 'px'; p.el.style.top = p.y + 'px';
+    });
+    animationId = requestAnimationFrame(animate);
+}
+
+function tapJawaban(k, box){
+    if(!window.pilihGlobal) return; 
+    playAudio('jawab');
+    box.querySelector(".dz-content").innerHTML=`<img src="${window.pilihGlobal}.png" class="h-full object-contain">`;
+    box.classList.add("filled"); jawaban[index+"_"+k]=window.pilihGlobal;
+    const idx = particles.findIndex(p => p.el.dataset.g === window.pilihGlobal);
+    if(idx > -1) { particles[idx].el.remove(); particles.splice(idx, 1); }
+    window.pilihGlobal=null;
+}
+
+function restore(){
+    document.querySelectorAll(".drop-zone").forEach(b=>{
+        const k=b.dataset.k; const v=jawaban[index+"_"+k];
+        if(v){ b.querySelector(".dz-content").innerHTML=`<img src="${v}.png" class="h-full object-contain">`; b.classList.add("filled"); }
+    });
+}
+
+function nextSoal(){ if(index === listSoal.length - 1) { hitungNilai(); return; } index++; render(); }
+function prevSoal(){ if(index > 0) { index--; render(); } }
+
+function downloadPDF() {
+    // Sembunyikan tombol secara paksa sebelum proses PDF dimulai
+    const buttons = document.getElementById('actionButtons');
+    buttons.style.display = 'none'; 
+
+    const element = document.getElementById('hasil');
+    const nama = document.getElementById("namaSiswa").value || 'SISWA';
+    
+    const opsi = {
+        margin: [10, 10, 10, 10],
+        filename: `Hasil_Tajwid_${nama}.pdf`,
+        image: { type: 'jpeg', quality: 1.0 },
+        html2canvas: { scale: 2, useCORS: true, logging: false },
+        jsPDF: { unit: 'mm', format: [215, 330], orientation: 'portrait' }
+    };
+
+    html2pdf().set(opsi).from(element).save().then(() => {
+        // Munculkan kembali tombol setelah PDF selesai diunduh
+        buttons.style.display = 'grid';
+    });
+}
+
+function hitungNilai(){
+    if(animationId) cancelAnimationFrame(animationId);
+    bgm.pause();
+    let skor=0; let report = '';
+    listSoal.forEach((s, i) => {
+        // Report diubah jadi satu kolom penuh (w-full)
+        report += `<div class="mb-3 p-3 bg-slate-100 rounded-lg border-l-4 border-indigo-500 w-full text-left">
+                    <p class="text-[11px] font-black text-indigo-600 uppercase mb-1">LEVEL ${i+1}</p>`;
+        Object.keys(s.kunci).forEach(k => {
+            const jawab = jawaban[i+"_"+k]; const isBenar = jawab === s.kunci[k];
+            if(isBenar) skor++;
+            report += `<div class="flex justify-between items-center text-[10px] py-1 border-b border-white">
+                        <span class="text-slate-700 font-bold">${k.replace(/_/g,' ')}</span>
+                        <span class="${isBenar ? 'text-green-600' : 'text-red-500'} font-black">${isBenar ? 'BENAR ✓' : 'SALAH ✗'}</span>
+                      </div>`;
+        });
+        report += `</div>`;
+    });
+
+    const nilaiFinal = Math.round((skor/15)*100);
+    const nama = document.getElementById("namaSiswa").value || 'SISWA';
+    const kelas = document.getElementById("kelasSiswa").value || '-';
+    const tgl = new Date().toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+
+    document.getElementById("quizContent").classList.add("hidden");
+    document.getElementById("inputArea").classList.add("hidden");
+    document.getElementById("gameHeader").classList.add("hidden");
+    document.getElementById("footerText").classList.add("hidden");
+    
+    const h = document.getElementById("hasil");
+    h.innerHTML = `
+        <div class="score-box mb-6 text-center">
+            <h2 class="text-indigo-500 font-black text-xs tracking-widest mb-1 uppercase">Sertifikat Hasil</h2>
+            <h1 class="text-8xl font-black text-pink-500 mb-2">${nilaiFinal}</h1>
+            <p class="text-lg font-black text-slate-700 uppercase">${nama}</p>
+            <p class="text-sm font-bold text-slate-500 uppercase">KELAS: ${kelas}</p>
+        </div>
+        
+        <div class="report-area flex flex-col gap-2 mb-8">
+            ${report}
+        </div>
+
+        <div class="flex justify-end mb-10 pr-4">
+            <div class="text-center">
+                <p class="text-[11px] text-slate-600 italic">Panumbangan, ${tgl}</p>
+                <p class="text-[11px] text-slate-600 font-bold mb-16">Guru Mata Pelajaran,</p>
+                <p class="font-black text-slate-800 border-b-2 border-slate-800 uppercase text-sm">TEGUH LESTARIYATNO, S.Pd.I</p>
+                <p class="text-[10px] font-bold text-slate-500 mt-1">NIP. .........................</p>
+            </div>
+        </div>
+
+        <div id="actionButtons" class="grid grid-cols-2 gap-4 mt-6">
+            <button onclick="location.reload()" class="bg-slate-200 p-5 rounded-xl font-black text-sm text-slate-600 uppercase">Ulangi</button>
+            <button onclick="downloadPDF()" class="bg-indigo-600 text-white p-5 rounded-xl font-black text-sm shadow-xl uppercase">Simpan PDF (F4)</button>
+        </div>`;
+    h.classList.remove("hidden");
+}
+</script>
+</body>
+</html>
